@@ -37,6 +37,9 @@ import de.mpg.biochem.mars.object.ObjectArchive;
 import net.imagej.ImgPlus;
 import net.imglib2.Interval;
 import net.imglib2.util.Intervals;
+
+import java.util.ArrayList;
+import java.util.List;
 import org.scijava.Context;
 import org.scijava.log.LogService;
 import org.scijava.plugin.Parameter;
@@ -60,6 +63,7 @@ public class ObjectArchiveRegionBuilder {
     private ImgPlus<?> imgPlus;
     private int borderWidth = 10;
     private int borderHeight = 10;
+    private Interval interval;
 
     /**
      * Constructor for the DnaArchiveMontageBuilder
@@ -148,10 +152,37 @@ public class ObjectArchiveRegionBuilder {
             }
         }
 
-        Interval interval = Intervals.createMinMax((long) xmin - borderWidth, (long) ymin - borderHeight, (long) xmax + borderWidth, (long) ymax + borderHeight);
+        interval = Intervals.createMinMax((long) xmin - borderWidth, (long) ymin - borderHeight, (long) xmax + borderWidth, (long) ymax + borderHeight);
         imgPlus = exporter.setMolecule(martianObject).setInterval(interval).build();
 
         return imgPlus;
+    }
+
+    /**
+     * Get the outlines of the object in a montage made from this region, one for
+     * each frame with a shape. When the frames were averaged or summed, the shape
+     * of the middle time point of each group is used.
+     *
+     * @param montage The montage builder, after building the montage
+     * @return The x and y coordinates of each outline in the montage image
+     */
+    public List<double[][]> getOutlines(MontageBuilder montage) {
+        List<double[][]> outlines = new ArrayList<>();
+        List<Integer> timePoints = montage.getFrameTimePoints();
+        for (int frame = 0; frame < timePoints.size(); frame++) {
+            PeakShape shape = martianObject.getShape(timePoints.get(frame));
+            if (shape == null) continue;
+            double[] x = new double[shape.x.length];
+            double[] y = new double[shape.y.length];
+            for (int i = 0; i < x.length; i++) {
+                double[] position = montage.toMontagePosition(frame,
+                        shape.x[i] - interval.min(0), shape.y[i] - interval.min(1));
+                x[i] = position[0];
+                y[i] = position[1];
+            }
+            outlines.add(new double[][] { x, y });
+        }
+        return outlines;
     }
 
     /**

@@ -50,6 +50,7 @@ import java.util.*;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
@@ -136,6 +137,11 @@ public class ImageFormatter {
     private float tickLineWidth = 2.0f;
     private Color axisColor = Color.BLACK;
 
+    // Closed polygons drawn over the image in every panel, as vector shapes.
+    private final java.util.List<Path2D> outlines = new ArrayList<>();
+    private Color outlineColor = Color.YELLOW;
+    private float outlineLineWidth = 1.0f;
+
     private Color scaleBarColor = new Color(0xe0e0e0);
 
     private boolean darkTheme = false;
@@ -202,6 +208,53 @@ public class ImageFormatter {
      */
     public ImageFormatter setAxisLineWidth(float width) {
         this.axisLineWidth = width;
+        return this;
+    }
+
+    /**
+     * Adds a closed outline to draw over the image in every panel. It is drawn as
+     * a vector shape, so it is a separate path in SVG output.
+     *
+     * @param x The x coordinates in pixels of the image, with pixel centers at whole numbers
+     * @param y The y coordinates in pixels of the image, with pixel centers at whole numbers
+     * @return This builder for method chaining
+     */
+    public ImageFormatter addOutline(double[] x, double[] y) {
+        Path2D path = new Path2D.Double();
+        boolean started = false;
+        for (int i = 0; i < Math.min(x.length, y.length); i++) {
+            if (Double.isNaN(x[i]) || Double.isNaN(y[i])) continue;
+            // Pixels are drawn from i to i + 1, so their centers are at i + 0.5.
+            if (started) path.lineTo(x[i] + 0.5, y[i] + 0.5);
+            else path.moveTo(x[i] + 0.5, y[i] + 0.5);
+            started = true;
+        }
+        if (started) {
+            path.closePath();
+            outlines.add(path);
+        }
+        return this;
+    }
+
+    /**
+     * Sets the color of the outlines.
+     *
+     * @param color The color
+     * @return This builder for method chaining
+     */
+    public ImageFormatter setOutlineColor(Color color) {
+        this.outlineColor = color;
+        return this;
+    }
+
+    /**
+     * Sets the line width of the outlines.
+     *
+     * @param width The line width in pixels, scaled like the axis lines
+     * @return This builder for method chaining
+     */
+    public ImageFormatter setOutlineLineWidth(float width) {
+        this.outlineLineWidth = width;
         return this;
     }
 
@@ -485,6 +538,7 @@ public class ImageFormatter {
         float savedAxisLineWidth = axisLineWidth;
         int savedTickLength = tickLength;
         float savedTickLineWidth = tickLineWidth;
+        float savedOutlineLineWidth = outlineLineWidth;
         int savedTickSpacing = tickSpacing;
         Font savedFont = font;
         Font savedLabelFont = label_font;
@@ -497,6 +551,7 @@ public class ImageFormatter {
             axisLineWidth = (float) (axisLineWidth * scale);
             tickLength = px(tickLength);
             tickLineWidth = (float) (tickLineWidth * scale);
+            outlineLineWidth = (float) (outlineLineWidth * scale);
             tickSpacing = px(tickSpacing);
             font = font.deriveFont((float) (font.getSize2D() * scale));
             label_font = label_font.deriveFont((float) (label_font.getSize2D() * scale));
@@ -510,6 +565,7 @@ public class ImageFormatter {
             axisLineWidth = savedAxisLineWidth;
             tickLength = savedTickLength;
             tickLineWidth = savedTickLineWidth;
+            outlineLineWidth = savedOutlineLineWidth;
             tickSpacing = savedTickSpacing;
             font = savedFont;
             label_font = savedLabelFont;
@@ -895,6 +951,7 @@ public class ImageFormatter {
             g.drawImage(generateCompositeImage(mergedImage), horizontalMargin, verticalMargin, null);
         else
             g.drawImage(mergedImage.getBufferedImage(), horizontalMargin, verticalMargin, null);
+        paintOutlines(g, AffineTransform.getTranslateInstance(horizontalMargin, verticalMargin));
 
         // Draw y-axis if enabled
         if (showYAxis) paintYAxis(g, verticalMargin, verticalMargin + imp.getHeight());
@@ -933,6 +990,7 @@ public class ImageFormatter {
                 ImagePlus temp = new ImagePlus("temp image", imp.getChannelProcessor());
                 updateChannelColor(temp, originalChannelIndex);
                 g.drawImage(temp.getBufferedImage(), horizontalMargin, yPos, null);
+                paintOutlines(g, AffineTransform.getTranslateInstance(horizontalMargin, yPos));
 
                 if (showYAxis) paintYAxis(g, yPos, yPos + imp.getHeight());
 
@@ -977,6 +1035,7 @@ public class ImageFormatter {
         }
 
         g.drawImage(originalImage, imgTransform, null);
+        paintOutlines(g, imgTransform);
 
         // Set up transform for axes
         transform = new AffineTransform();
@@ -1050,6 +1109,7 @@ public class ImageFormatter {
                 }
 
                 g.drawImage(channelImage, channelTransform, null);
+                paintOutlines(g, channelTransform);
 
                 // Draw Y-axis for each channel column
                 if (showYAxis) {
@@ -1062,6 +1122,26 @@ public class ImageFormatter {
                 stackIndex++; // Increment for next channel position
             }
         }
+    }
+
+    /**
+     * Draws the outlines over an image panel.
+     *
+     * @param g The graphics context to draw to
+     * @param panel The transform from the rescaled image to the figure
+     */
+    private void paintOutlines(Graphics2D g, AffineTransform panel) {
+        if (outlines.isEmpty()) return;
+        AffineTransform imageToFigure = new AffineTransform(panel);
+        imageToFigure.scale(rescaleFactor, rescaleFactor);
+        Stroke savedStroke = g.getStroke();
+        Color savedColor = g.getColor();
+        g.setStroke(new BasicStroke(outlineLineWidth));
+        g.setColor(outlineColor);
+        for (Path2D outline : outlines)
+            g.draw(imageToFigure.createTransformedShape(outline));
+        g.setStroke(savedStroke);
+        g.setColor(savedColor);
     }
 
     /**

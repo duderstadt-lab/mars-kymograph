@@ -93,6 +93,12 @@ public class MontageBuilder {
     private int numThreads = 1; // Number of threads for filtering operations
     private double interpolationFactor = 1.0; // Interpolation factor for increasing resolution
 
+    // Layout of the last montage built
+    private final List<Integer> frameTimePoints = new ArrayList<>();
+    private int builtColumns = 1;
+    private int builtFrameWidth = 0;
+    private int builtFrameHeight = 0;
+
     public MontageBuilder(Context context) {
         context.inject(this);
     }
@@ -482,6 +488,14 @@ public class MontageBuilder {
                 (horizontalLayout ? totalMontageFrames : 1);
         int rows = (int)Math.ceil((double)totalMontageFrames / cols);
 
+        frameTimePoints.clear();
+        if (reductionMethod == FrameReductionMethod.AVERAGE || reductionMethod == FrameReductionMethod.SUM) {
+            for (List<Integer> group : frameGroups) frameTimePoints.add(group.get(group.size() / 2));
+        } else frameTimePoints.addAll(framesToInclude);
+        builtColumns = cols;
+        builtFrameWidth = frameWidth;
+        builtFrameHeight = frameHeight;
+
         // Calculate montage dimensions
         int montageWidth = cols * frameWidth + (cols - 1) * spacing;
         int montageHeight = rows * frameHeight + (rows - 1) * spacing;
@@ -636,6 +650,29 @@ public class MontageBuilder {
     private boolean shouldApplyFiltering() {
         return (useGlobalFilter && filterMethod != ImageFilterMethod.NONE) ||
                 (!useGlobalFilter && !channelFilters.isEmpty());
+    }
+
+    public List<Integer> getFrameTimePoints() {
+        return frameTimePoints;
+    }
+
+    /**
+     * Map a position in the source image to the montage, accounting for the
+     * position of the frame, interpolation and reflection.
+     *
+     * @param frame The index of the frame in the montage
+     * @param x The x position in the source image, with pixel centers at whole numbers
+     * @param y The y position in the source image, with pixel centers at whole numbers
+     * @return The x and y position in the montage
+     */
+    public double[] toMontagePosition(int frame, double x, double y) {
+        double factor = Math.max(1, interpolationFactor);
+        double frameX = x * factor;
+        double frameY = y * factor;
+        if (horizontalReflection) frameX = builtFrameWidth - 1 - frameX;
+        if (verticalReflection) frameY = builtFrameHeight - 1 - frameY;
+        return new double[] { frameX + (frame % builtColumns) * (builtFrameWidth + spacing),
+                frameY + (frame / builtColumns) * (builtFrameHeight + spacing) };
     }
 
     public Dataset getMontage() {
