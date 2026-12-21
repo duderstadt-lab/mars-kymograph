@@ -56,8 +56,8 @@ public class SingleMoleculeArchiveRegionBuilder {
     private SingleMolecule molecule;
     private ImgPlus<?> imgPlus;
     private int radius = 5;
-    private String xSource = "x";
-    private String ySource = "y";
+    private String xSource = "X";
+    private String ySource = "Y";
     private boolean useParameters = false;
     private int minT = -1;
     private int maxT = -1;
@@ -109,7 +109,7 @@ public class SingleMoleculeArchiveRegionBuilder {
 
     /**
      * Set the table columns, or parameters, used for the spot center.
-     * Defaults are x and y.
+     * Defaults are X and Y, the columns written by the peak tracker.
      *
      * @param xSource The x column or parameter name
      * @param ySource The y column or parameter name
