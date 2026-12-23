@@ -33,6 +33,7 @@ import net.imagej.axis.Axes;
 import net.imglib2.*;
 import net.imglib2.algorithm.neighborhood.Neighborhood;
 import net.imglib2.img.ImgFactory;
+import net.imglib2.interpolation.InterpolatorFactory;
 import net.imglib2.interpolation.randomaccess.ClampingNLinearInterpolatorFactory;
 import net.imglib2.type.numeric.RealType;
 import net.imglib2.view.Views;
@@ -245,8 +246,23 @@ public class MarsKymographUtils {
      * @param scaleFactor The factor by which to increase the resolution
      * @return A new ImgPlus with increased resolution
      */
-    @SuppressWarnings("unchecked")
     public static <T extends RealType<T>> ImgPlus<T> increaseResolution(ImgPlus<T> input, double scaleFactor) {
+        return increaseResolution(input, scaleFactor, false);
+    }
+
+    /**
+     * Increases the resolution of a 2D image or a multi-dimensional image in the XY plane.
+     * This method preserves the number of channels and time points while only interpolating
+     * the XY dimensions.
+     *
+     * @param <T> The pixel type, must extend RealType
+     * @param input The input image
+     * @param scaleFactor The factor by which to increase the resolution
+     * @param bicubic Whether to use bicubic instead of linear interpolation
+     * @return A new ImgPlus with increased resolution
+     */
+    @SuppressWarnings("unchecked")
+    public static <T extends RealType<T>> ImgPlus<T> increaseResolution(ImgPlus<T> input, double scaleFactor, boolean bicubic) {
         // Get dimensions and create output dimensions
         long[] dims = new long[input.numDimensions()];
         input.dimensions(dims);
@@ -278,7 +294,8 @@ public class MarsKymographUtils {
         output.setSource(input.getSource());
 
         // Create interpolator factory
-        ClampingNLinearInterpolatorFactory<T> interpolatorFactory = new ClampingNLinearInterpolatorFactory<>();
+        InterpolatorFactory<T, RandomAccessible<T>> interpolatorFactory = bicubic ? new BicubicInterpolatorFactory<>()
+                : new ClampingNLinearInterpolatorFactory<>();
 
         // Determine if we have channel and time dimensions
         int timeDim = input.dimensionIndex(Axes.TIME);
@@ -332,7 +349,7 @@ public class MarsKymographUtils {
             RandomAccessibleInterval<T> input,
             RandomAccessibleInterval<T> output,
             int xDim, int yDim, double scaleFactor,
-            ClampingNLinearInterpolatorFactory<T> interpolatorFactory) {
+            InterpolatorFactory<T, RandomAccessible<T>> interpolatorFactory) {
 
         // Extend input by repeating the border, so the edges are not darkened
         // by interpolating with zeros outside the image

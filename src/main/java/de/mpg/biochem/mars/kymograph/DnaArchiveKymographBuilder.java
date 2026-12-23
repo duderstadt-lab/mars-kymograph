@@ -67,6 +67,7 @@ public class DnaArchiveKymographBuilder
     private boolean verticalReflection = false; // Whether to vertically flip the frames
     private int numThreads = 1; // Number of threads for filtering operations
     private double interpolationFactor = 1.0; // Interpolation factor for increasing resolution
+    private boolean bicubic = false; // Bicubic instead of linear interpolation
 
     // Add the FrameReductionMethod and ImageFilterMethod enums
     public enum FrameReductionMethod {
@@ -234,7 +235,7 @@ public class DnaArchiveKymographBuilder
     }
 
     /**
-     * Enable interpolation to increase resolution
+     * Enable linear interpolation to increase resolution
      *
      * @param factor The factor by which to increase resolution
      * @return This builder for method chaining
@@ -244,6 +245,20 @@ public class DnaArchiveKymographBuilder
             factor = 1.0;
         }
         this.interpolationFactor = factor;
+        this.bicubic = false;
+        return this;
+    }
+
+    /**
+     * Enable bicubic interpolation to increase resolution. The result is smoother
+     * than with linear interpolation, but can overshoot slightly at sharp edges.
+     *
+     * @param factor The factor by which to increase resolution
+     * @return This builder for method chaining
+     */
+    public DnaArchiveKymographBuilder bicubicInterpolation(double factor) {
+        interpolation(factor);
+        this.bicubic = true;
         return this;
     }
 
@@ -397,7 +412,7 @@ public class DnaArchiveKymographBuilder
         try {
             // This is a type-safe operation because we've checked the element type
             ImgPlus<T> typedImage = (ImgPlus<T>) image;
-            return MarsKymographUtils.increaseResolution(typedImage, factor);
+            return MarsKymographUtils.increaseResolution(typedImage, factor, bicubic);
         } catch (Exception e) {
             // Log error if available
             return image; // Return original if interpolation fails
