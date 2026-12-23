@@ -59,9 +59,7 @@ import org.scijava.plugin.Parameter;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import bdv.viewer.Source;
 import bdv.viewer.Interpolation;
@@ -77,9 +75,12 @@ public class MarsIntervalExporter<T extends NumericType<T> & NativeType<T>> {
     private MoleculeArchive<Molecule, MarsMetadata, MoleculeArchiveProperties<Molecule, MarsMetadata>, MoleculeArchiveIndex<Molecule, MarsMetadata>> archive;
 
     private Molecule molecule;
-    private static Map<String, List<Source>> sourcesForExport;
-    // Shared across instances so repeated exports within a session reuse open
-    // N5 readers instead of reopening them per molecule/kymograph.
+    // Of the record of the molecule, or null if they could not be opened.
+    private List<Source> sourcesForExport;
+    // Shared across instances so repeated exports within a session reuse the open
+    // N5 readers and the blocks already loaded instead of reopening them per
+    // molecule/kymograph. While an image tab shows the same data, its blocks are
+    // used.
     private static final MarsN5SourceLoader SOURCE_LOADER = new MarsN5SourceLoader();
     private int minT, maxT;
     private Interval interval;
@@ -88,8 +89,6 @@ public class MarsIntervalExporter<T extends NumericType<T> & NativeType<T>> {
     public MarsIntervalExporter(Context context, MoleculeArchive<Molecule, MarsMetadata, MoleculeArchiveProperties<Molecule, MarsMetadata>, MoleculeArchiveIndex<Molecule, MarsMetadata>> archive) {
         context.inject(this);
         this.archive = archive;
-
-        if (sourcesForExport == null) sourcesForExport = new HashMap<String, List<Source>>();
     }
 
     public MarsIntervalExporter setMolecule(Molecule molecule) {
@@ -121,32 +120,32 @@ public class MarsIntervalExporter<T extends NumericType<T> & NativeType<T>> {
         return this;
     }
 
+    // Always from the record, since its sources and drift may have been edited.
     private void addSources(MarsMetadata marsMetadata) {
-        if (!sourcesForExport.containsKey(marsMetadata.getUID())) {
-            try {
-                List<Source> exportSources = new ArrayList<>();
+        sourcesForExport = null;
+        try {
+            List<Source> exportSources = new ArrayList<>();
 
-                for (MarsBdvSource marsSource : marsMetadata.getBdvSources()) {
-                    if (marsSource.isN5()) {
-                        exportSources.add(SOURCE_LOADER.loadN5Source(marsSource, marsMetadata));
-                    }
+            for (MarsBdvSource marsSource : marsMetadata.getBdvSources()) {
+                if (marsSource.isN5()) {
+                    exportSources.add(SOURCE_LOADER.loadN5Source(marsSource, marsMetadata));
                 }
+            }
 
-                sourcesForExport.put(marsMetadata.getUID(), exportSources);
-            }
-            catch (IOException e) {
-                e.printStackTrace();
-            }
+            sourcesForExport = exportSources;
+        }
+        catch (IOException e) {
+            e.printStackTrace();
         }
     }
 
     public ImgPlus<T> build() {
-        if (!sourcesForExport.containsKey(marsMetadata.getUID())) return null;
+        if (sourcesForExport == null) return null;
         if (interval == null) return null;
 
-        int numSources = sourcesForExport.get(marsMetadata.getUID()).size();
+        int numSources = sourcesForExport.size();
 
-        if (sourcesForExport.get(marsMetadata.getUID()).stream().map(source -> source.getType()
+        if (sourcesForExport.stream().map(source -> source.getType()
                 .getClass()).distinct().count() > 1)
         {
             logService.info("Could not create composite view because the sources are not all the same type (uint16, float32, ...).");
@@ -158,7 +157,7 @@ public class MarsIntervalExporter<T extends NumericType<T> & NativeType<T>> {
         for (int i = 0; i < numSources; i++) {
             ArrayList<RandomAccessibleInterval<T>> raiList =
                     new ArrayList<RandomAccessibleInterval<T>>();
-            Source<T> bdvSource = sourcesForExport.get(marsMetadata.getUID()).get(i);
+            Source<T> bdvSource = sourcesForExport.get(i);
 
             if (maxT == 0) maxT = marsMetadata.getImage(0).getSizeT() - 1;
             if (minT > maxT) minT = 0;
