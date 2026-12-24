@@ -29,6 +29,7 @@
 
 package de.mpg.biochem.mars.kymograph;
 
+import de.mpg.biochem.mars.image.DNASegment;
 import de.mpg.biochem.mars.molecule.*;
 import net.imagej.ImgPlus;
 import net.imglib2.Interval;
@@ -124,14 +125,20 @@ public class DnaArchiveMoleculeRegionBuilder {
             return null;
         }
 
+        final DNASegment dna = DnaMolecule.getDNASegment(dnaMolecule);
+        if (dna == null) {
+            logService.error("The molecule " + dnaMolecule.getUID() + " has no DNA.");
+            return null;
+        }
+
         // Extract source data from archive
         MarsIntervalExporter exporter = new MarsIntervalExporter(context, dnaMoleculeArchive);
 
         // Define the interval around the DNA with borders
-        final int minX = (int)Math.min(dnaMolecule.getParameter("Dna_Top_X1"), dnaMolecule.getParameter("Dna_Bottom_X2")) - borderWidth;
-        final int maxX = (int)Math.max(dnaMolecule.getParameter("Dna_Top_X1"), dnaMolecule.getParameter("Dna_Bottom_X2")) + borderWidth;
-        final int minY = (int)Math.min(dnaMolecule.getParameter("Dna_Top_Y1"), dnaMolecule.getParameter("Dna_Bottom_Y2")) - borderHeight;
-        final int maxY = (int)Math.max(dnaMolecule.getParameter("Dna_Top_Y1"), dnaMolecule.getParameter("Dna_Bottom_Y2")) + borderHeight;
+        final int minX = (int)Math.min(dna.getX1(), dna.getX2()) - borderWidth;
+        final int maxX = (int)Math.max(dna.getX1(), dna.getX2()) + borderWidth;
+        final int minY = (int)Math.min(dna.getY1(), dna.getY2()) - borderHeight;
+        final int maxY = (int)Math.max(dna.getY1(), dna.getY2()) + borderHeight;
 
         Interval interval = Intervals.createMinMax(minX, minY, maxX, maxY);
         imgPlus = exporter.setMolecule(dnaMolecule).setInterval(interval).build();

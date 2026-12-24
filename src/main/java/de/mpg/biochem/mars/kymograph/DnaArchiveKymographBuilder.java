@@ -29,6 +29,7 @@
 
 package de.mpg.biochem.mars.kymograph;
 
+import de.mpg.biochem.mars.image.DNASegment;
 import de.mpg.biochem.mars.molecule.*;
 import ij.gui.Line;
 import net.imagej.Dataset;
@@ -263,15 +264,19 @@ public class DnaArchiveKymographBuilder
     }
 
     public Dataset build() {
+        final DNASegment dna = DnaMolecule.getDNASegment(dnaMolecule);
+        if (dna == null) throw new IllegalStateException("The molecule " +
+                dnaMolecule.getUID() + " has no DNA.");
+
         MarsIntervalExporter exporter = new MarsIntervalExporter(context, dnaMoleculeArchive);
 
         if (minT != -1) exporter.setMinT(minT);
         if (maxT != -1) exporter.setMaxT(maxT);
 
-        final int minX = (int)Math.min(dnaMolecule.getParameter("Dna_Top_X1"), dnaMolecule.getParameter("Dna_Bottom_X2")) - 10;
-        final int maxX = (int)Math.max(dnaMolecule.getParameter("Dna_Top_X1"), dnaMolecule.getParameter("Dna_Bottom_X2")) + 10;
-        final int minY = (int)Math.min(dnaMolecule.getParameter("Dna_Top_Y1"), dnaMolecule.getParameter("Dna_Bottom_Y2")) - 10;
-        final int maxY = (int)Math.max(dnaMolecule.getParameter("Dna_Top_Y1"), dnaMolecule.getParameter("Dna_Bottom_Y2")) + 10;
+        final int minX = (int)Math.min(dna.getX1(), dna.getX2()) - 10;
+        final int maxX = (int)Math.max(dna.getX1(), dna.getX2()) + 10;
+        final int minY = (int)Math.min(dna.getY1(), dna.getY2()) - 10;
+        final int maxY = (int)Math.max(dna.getY1(), dna.getY2()) + 10;
 
         Interval interval = Intervals.createMinMax(minX, minY, maxX, maxY);
         ImgPlus imgPlus = exporter.setMolecule(dnaMolecule).setInterval(interval).build();
@@ -297,10 +302,10 @@ public class DnaArchiveKymographBuilder
         // Interpolation enlarges the region, so the line and its width are
         // enlarged by the same factor to follow the DNA in the larger image.
         double scale = interpolationFactor > 1.0 ? interpolationFactor : 1.0;
-        Line line = new Line((dnaMolecule.getParameter("Dna_Top_X1") - minX) * scale,
-                (dnaMolecule.getParameter("Dna_Top_Y1") - minY) * scale,
-                (dnaMolecule.getParameter("Dna_Bottom_X2") - minX) * scale,
-                (dnaMolecule.getParameter("Dna_Bottom_Y2") - minY) * scale);
+        Line line = new Line((dna.getX1() - minX) * scale,
+                (dna.getY1() - minY) * scale,
+                (dna.getX2() - minX) * scale,
+                (dna.getY2() - minY) * scale);
 
         // Build lines from the ROI
         LinesBuilder linesBuilder = new LinesBuilder(line);

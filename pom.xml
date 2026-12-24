@@ -89,7 +89,7 @@
 		<maven.compiler.source>21</maven.compiler.source>
 		<maven.compiler.target>21</maven.compiler.target>
 
-    	<mars-core.version>1.0.5</mars-core.version>
+    	<mars-core.version>1.1.1-SNAPSHOT</mars-core.version>
 		<mars-minio.version>0.20-SNAPSHOT</mars-minio.version>
 		<mars-transverseflow.version>0.3.2</mars-transverseflow.version>
 	</properties>
