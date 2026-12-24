@@ -42,6 +42,7 @@ import org.scijava.convert.ConvertService;
 import org.scijava.plugin.Parameter;
 
 import net.imagej.ImgPlus;
+import net.imagej.axis.Axes;
 
 
 public class DnaArchiveKymographBuilder
@@ -295,8 +296,11 @@ public class DnaArchiveKymographBuilder
         }
 
         // Apply vertical reflection if requested
+        boolean reflected = false;
         if (verticalReflection) {
-            imgPlus = applyVerticalReflection(imgPlus);
+            ImgPlus original = imgPlus;
+            imgPlus = applyVerticalReflection(original);
+            reflected = imgPlus != original;
         }
 
         // Interpolation enlarges the region, so the line and its width are
@@ -306,6 +310,7 @@ public class DnaArchiveKymographBuilder
                 (dna.getY1() - minY) * scale,
                 (dna.getX2() - minX) * scale,
                 (dna.getY2() - minY) * scale);
+        if (reflected) line = reflect(line, imgPlus.dimension(imgPlus.dimensionIndex(Axes.Y)));
 
         // Build lines from the ROI
         LinesBuilder linesBuilder = new LinesBuilder(line);
@@ -319,6 +324,14 @@ public class DnaArchiveKymographBuilder
 
         this.kymograph = creator.getProjectedKymograph();
         return kymograph;
+    }
+
+    /**
+     * Follows a DNA in the reflected image, starting at its other end. That way
+     * the kymograph is reflected as well.
+     */
+    private static Line reflect(Line line, long height) {
+        return new Line(line.x2d, height - 1 - line.y2d, line.x1d, height - 1 - line.y1d);
     }
 
     /**
